@@ -41,141 +41,235 @@ b{font-weight:400;color:#f07aa8}em{font-style:normal;color:#a5d98c}u{text-decora
 <script>
 {
 // ---- Тексты: меняются здесь ----
-const WORD = 'для*тебя*';                 // из этих букв собран цветок
-const MESSAGE = 'ты мне нравишься';  // надпись сверху
+const WORD = 'для*тебя*';              // из этих букв собран цветок
+const MESSAGE = 'ты мне нравишься';    // надпись сверху
+const HEART = 'ты*мне*нравишься*';     // из этих букв собрано сердце
 // --------------------------------
 
-const CODE = `from math import pi, sin, cos
+const CODE = `import math, random
 
 WORD = "${WORD}"
-RINGS = [3, 4, 5, 6, 7]
+GOLDEN = math.pi * (3 - math.sqrt(5))
 
-def grow(ring, petal, time):
-    # каждый лепесток раскрывается сам
-    turn = 2 * pi * petal / RINGS[ring]
-    lean = 0.15 + ring * 0.27 * time
-    return turn, lean
+class Petal:
+    def __init__(self, i):
+        # двух одинаковых лепестков не бывает
+        self.turn = i * GOLDEN + random.gauss(0, 0.12)
+        self.size = random.uniform(0.85, 1.15)
+        self.mood = random.random()
 
-def paint(flower, light):
-    for x, y, glow in flower.cells(light):
-        letter = WORD[(x + y * 2) % len(WORD)]
-        flower.write(x, y, letter, pink(glow))
+    def open(self, t):
+        return ease(t - self.mood) * self.size
 
-flower = Flower(petals=sum(RINGS))
-while flower.is_opening:
-    flower.bloom(grow)
-    paint(flower, light="теплый")
+def shine(normal, light):
+    glow = max(0, dot(normal, light))
+    return glow + glow ** 8
 
-flower.give(to="тебе")`.split('\n');
+def wind(letter, t):
+    letter.x += 60 * t
+    letter.y += math.sin(t * 3 + letter.phase) * 18
+
+flower = [Petal(i) for i in range(24)]
+bloom(flower)
+wind(flower)
+heart = gather(flower, "${MESSAGE}")
+heart.beat()`.split('\n');
 
 const cv = document.getElementById('c'), g = cv.getContext('2d');
 const msg = document.getElementById('msg'), pre = document.getElementById('code');
 msg.textContent = MESSAGE;
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const chars = [...WORD, '•'], LV = 26;
-let W, H, dpr, fs, cw, ch, cols, rows, zb, sb, atlas, small, sg;
+const set = [...new Set(WORD + HEART + '•')], LV = 28, DOT = set.indexOf('•');
+const word = [...WORD].map(c => set.indexOf(c)), love = [...HEART].map(c => set.indexOf(c));
+let W, H, dpr, fs, cw, ch, cols, rows, zb, sb, atlas, s1, s2, g1, g2, coarse = 1;
 
-const ramp = [[0,[38,4,20]],[.3,[130,18,66]],[.6,[226,62,130]],[.8,[255,150,196]],[1,[255,246,250]]];
+const ramp = [[0,[30,2,16]],[.25,[112,12,58]],[.5,[214,44,116]],[.72,[255,112,172]],[.88,[255,196,222]],[1,[255,255,255]]];
 const color = s => { for (let i = 1; i < ramp.length; i++) if (s <= ramp[i][0]) {
   const [a, p] = ramp[i-1], [b, q] = ramp[i], k = (s - a) / (b - a);
   return `rgb(${p.map((x, j) => Math.round(x + (q[j] - x) * k))})`; } return '#fff'; };
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+const clamp = x => Math.max(0, Math.min(1, x)), ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const mix = (a, b, k) => a + (b - a) * k;
+const hash = i => { const x = Math.sin(i * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
+const jit = (i, k) => hash(i * 7.3 + k * 31.7) * 2 - 1;
 
 function size() {
   const r = cv.getBoundingClientRect();
   dpr = Math.min(2, devicePixelRatio || 1);
   W = cv.width = Math.max(2, Math.round(r.width * dpr)); H = cv.height = Math.max(2, Math.round(r.height * dpr));
-  fs = Math.max(6.5, Math.min(r.width, r.height) / 62) * dpr;
+  fs = Math.max(6.2, Math.min(r.width, r.height) / 64) * dpr * coarse;
   cw = Math.max(2, Math.round(fs * .62)); ch = Math.max(3, Math.round(fs * 1.02));
   cols = Math.ceil(W / cw); rows = Math.ceil(H / ch);
   zb = new Float32Array(cols * rows); sb = new Float32Array(cols * rows);
-  atlas = document.createElement('canvas'); atlas.width = cw * chars.length; atlas.height = ch * (LV + 1);
+  atlas = canvas(cw * set.length, ch * (LV + 1));
   const a = atlas.getContext('2d'); a.font = `700 ${fs}px "JetBrains Mono",monospace`; a.textAlign = 'center'; a.textBaseline = 'middle';
   for (let l = 0; l <= LV; l++) { a.fillStyle = l === LV ? '#ffd76a' : color(l / (LV - 1));
-    chars.forEach((c, i) => a.fillText(c, (i + .5) * cw, (l + .5) * ch)); }
-  small = document.createElement('canvas'); small.width = Math.ceil(W / 10); small.height = Math.ceil(H / 10); sg = small.getContext('2d');
+    set.forEach((c, i) => a.fillText(c, (i + .5) * cw, (l + .5) * ch)); }
+  s1 = canvas(W / 8, H / 8); g1 = s1.getContext('2d'); s2 = canvas(W / 40, H / 40); g2 = s2.getContext('2d');
 }
 
-const clamp = x => Math.max(0, Math.min(1, x)), ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
-const RINGS = [[3,.3],[4,.52],[5,.76],[6,.98],[7,1.18]];
-const PITCH = .98, CP = Math.cos(PITCH), SP = Math.sin(PITCH);
-const L = (() => { const v = [-.5, .62, .6], n = Math.hypot(...v); return v.map(x => x / n); })();
+// ---------- цветок: 24 разных лепестков по золотому углу ----------
+const N = 24, PET = Array.from({ length: N }, (_, i) => {
+  const t = i / (N - 1);
+  return { t, turn: i * 2.39996 + jit(i, 1) * .2, len: (.3 + .74 * t ** .62) * (1 + jit(i, 2) * .12),
+    wide: .47 + jit(i, 3) * .07, lean: .14 + 1.12 * t ** .85 + jit(i, 4) * .15, curl: .15 + t * .5 + jit(i, 5) * .22,
+    twist: jit(i, 6) * .2, wave: hash(i + 50) * 6.3, wait: (1 - t) * 1.5 + hash(i + 80) * .7, tone: .84 + .3 * hash(i + 20), bend: jit(i, 7) * .22 };
+});
+const LIT = (() => { const v = [-.48, .6, .64], n = Math.hypot(...v); return v.map(x => x / n); })();
 const buf = new Float32Array(3 * 64 * 64);
-
+let CP, SP;
+const pos = (x, y, z, S) => { const p = 1 / (1 - z * .17); return [W / 2 + x * S * p, H * .57 - y * S * p]; };
 function plot(x, y, z, s, S) {
-  const p = 1 / (1 - z * .16), c = Math.floor((W / 2 + x * S * p) / cw), r = Math.floor((H * .56 - y * S * p) / ch);
+  const p = 1 / (1 - z * .17), c = Math.floor((W / 2 + x * S * p) / cw), r = Math.floor((H * .57 - y * S * p) / ch);
   if (c < 0 || r < 0 || c >= cols || r >= rows) return;
   const i = r * cols + c; if (z > zb[i]) { zb[i] = z; sb[i] = s; }
 }
-
 function build(time, yaw) {
   zb.fill(-9); sb.fill(-1);
-  const S = Math.min(W * .365, H * .42), cy = Math.cos(yaw), sy = Math.sin(yaw);
-  RINGS.forEach(([k, len], ring) => {
-    const open = ease((time - (4 - ring) * .45) / 3.6), breath = Math.sin(time * 1.1 + ring) * .018 * open;
-    const tilt = .1 + ring * .03 + open * (.1 + ring * .25) + breath, curl = -.42 + open * (.3 + ring * .13);
-    const size = len * (.55 + .45 * open), cells = size * S * 1.25;
-    const nu = Math.min(63, Math.ceil(cells / ch * 1.25) + 2), nv = Math.min(63, Math.ceil(cells * .95 / cw * 1.2) + 2);
-    for (let i = 0; i < k; i++) {
-      const phi = 2 * Math.PI * i / k + ring * .62, cf = Math.cos(phi), sf = Math.sin(phi);
-      let R = .03 + ring * .012, Y = -.12 - ring * .035; const du = size / (nu - 1);
-      for (let a = 0; a < nu; a++) {
-        const u = a / (nu - 1), an = tilt + curl * u * u, sa = Math.sin(an), ca = Math.cos(an);
-        R += sa * du; Y += ca * du;
-        const w = size * (.44 - .1 * open) * (u < .62 ? .22 + .78 * Math.sin(u / .62 * Math.PI / 2) : Math.sqrt(Math.max(0, 1 - ((u - .62) / .38) ** 2)));
-        for (let b = 0; b < nv; b++) {
-          const v = b / (nv - 1) * 2 - 1, s = v * w, cup = s * s / size * (1.1 - open * 2.1);
-          const r = R - ca * cup, y = Y + sa * cup, x0 = r * cf - s * sf, z0 = r * sf + s * cf;
-          const x = x0 * cy + z0 * sy, z = z0 * cy - x0 * sy, o = (a * 64 + b) * 3;
-          buf[o] = x; buf[o+1] = y * CP - z * SP; buf[o+2] = z * CP + y * SP;
-        }
-      }
-      for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) {
-        const o = (a * 64 + b) * 3, p = (Math.max(0, a-1) * 64 + b) * 3, q = (Math.min(nu-2, a+1) * 64 + b) * 3;
-        const l = (a * 64 + Math.max(0, b-1)) * 3, m = (a * 64 + Math.min(nv-1, b+1)) * 3;
-        const ax = buf[q]-buf[p], ay = buf[q+1]-buf[p+1], az = buf[q+2]-buf[p+2], bx = buf[m]-buf[l], by = buf[m+1]-buf[l+1], bz = buf[m+2]-buf[l+2];
-        let nx = ay*bz-az*by, ny = az*bx-ax*bz, nz = ax*by-ay*bx; const n = Math.hypot(nx, ny, nz) || 1, f = nz < 0 ? -1 / n : 1 / n;
-        nx *= f; ny *= f; nz *= f;
-        const d = Math.max(0, nx*L[0] + ny*L[1] + nz*L[2]), u = a / (nu - 1), e = Math.abs(b / (nv - 1) * 2 - 1);
-        const vein = (1 - .8 * e ** 5) * (.86 + .28 * hash(ring * 11 + i));
-        plot(buf[o], buf[o+1], buf[o+2], clamp((.04 + .85 * d * (.12 + .88 * Math.min(1, u * 1.35)) + .42 * d ** 8 * u) * vein), S);
+  const pitch = .5 + .5 * ease(time / 4) + Math.sin(time * .5) * .05; CP = Math.cos(pitch); SP = Math.sin(pitch);
+  const S = Math.min(W * .375, H * .42), cy = Math.cos(yaw), sy = Math.sin(yaw), born = ease(time / 1.5);
+  const roll = .13 + Math.sin(time * .7) * .05, cr = Math.cos(roll), sr = Math.sin(roll);
+  for (let i = 0; i < N; i++) {
+    const P = PET[i], open = ease((time - .5 - P.wait) / 3.1), breath = Math.sin(time * 1.3 + P.wave) * .035 * open;
+    const tilt = mix(.12 + P.t * .22, P.lean, open) + breath, curl = mix(-.35, P.curl, open);
+    const size = P.len * (.12 + .5 * born + .38 * open), cells = size * S * 1.25;
+    if (cells < 3) continue;
+    const nu = Math.min(63, Math.ceil(cells / ch * 1.25) + 2), nv = Math.min(63, Math.ceil(cells * 1.05 / cw * 1.2) + 2);
+    const cf0 = P.turn, du = size / (nu - 1); let R = .02 + P.t * .05, Y = -.1 - P.t * .16;
+    for (let a = 0; a < nu; a++) {
+      const u = a / (nu - 1), an = tilt + curl * u * u, sa = Math.sin(an), ca = Math.cos(an);
+      R += sa * du; Y += ca * du;
+      const phi = cf0 + P.bend * u * u * open, cf = Math.cos(phi), sf = Math.sin(phi);
+      const w = size * P.wide * (u < .6 ? .2 + .8 * Math.sin(u / .6 * Math.PI / 2) : Math.sqrt(Math.max(0, 1 - ((u - .6) / .4) ** 2)));
+      for (let b = 0; b < nv; b++) {
+        const v = b / (nv - 1) * 2 - 1, s = v * w;
+        const lift = s * s / size * (1.1 - open * 2.3) + s * P.twist * open + Math.sin(v * 4 + u * 5 + P.wave) * .022 * u * Math.abs(v) * size * open;
+        const r = R - ca * lift, y0 = Y + sa * lift, xa = r * cf - s * sf, za = r * sf + s * cf;
+        const xb = xa * cy + za * sy, z = za * cy - xa * sy, x = xb * cr - y0 * sr, y = xb * sr + y0 * cr, o = (a * 64 + b) * 3;
+        buf[o] = x; buf[o+1] = y * CP - z * SP; buf[o+2] = z * CP + y * SP;
       }
     }
-  });
-  shadow();
-  const open = ease((time - 2.4) / 2.4);
-  if (open > 0) for (let i = 0; i < 22; i++) {
-    const a = i * 2.4 + yaw, r = .035 * Math.sqrt(i) * open * .55, x = r * Math.cos(a), z = r * Math.sin(a), y = .16 * open;
-    plot(x, y * CP - z * SP, z * CP + y * SP + .06, 2, S);
+    for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) {
+      const o = (a * 64 + b) * 3, p = (Math.max(0, a-1) * 64 + b) * 3, q = (Math.min(nu-2, a+1) * 64 + b) * 3;
+      const l = (a * 64 + Math.max(0, b-1)) * 3, m = (a * 64 + Math.min(nv-1, b+1)) * 3;
+      const ax = buf[q]-buf[p], ay = buf[q+1]-buf[p+1], az = buf[q+2]-buf[p+2], bx = buf[m]-buf[l], by = buf[m+1]-buf[l+1], bz = buf[m+2]-buf[l+2];
+      let nx = ay*bz-az*by, ny = az*bx-ax*bz, nz = ax*by-ay*bx; const n = Math.hypot(nx, ny, nz) || 1, f = nz < 0 ? -1 / n : 1 / n;
+      nx *= f; ny *= f; nz *= f;
+      const d = Math.max(0, nx*LIT[0] + ny*LIT[1] + nz*LIT[2]), u = a / (nu - 1), e = Math.abs(b / (nv - 1) * 2 - 1);
+      const deep = .12 + .88 * Math.min(1, u * 1.7), rim = (1 - .75 * e ** 6) * P.tone;
+      plot(buf[o], buf[o+1], buf[o+2], clamp((.05 + (.82 + .3 * (1 - ease(time / 3))) * d * deep + .6 * d ** 8 * deep) * rim), S);
+    }
+  }
+  // лепесток, который ближе, бросает тень на тот, что за ним
+  const near = [[1,1],[-1,1],[cols,1],[-cols,1],[3,.7],[-3,.7],[2*cols,.7],[-2*cols,.7]];
+  for (let r = 3; r < rows - 3; r++) for (let c = 4; c < cols - 4; c++) {
+    const i = r * cols + c; if (sb[i] < 0) continue; let k = 0;
+    for (const [o, w] of near) { const d = zb[i + o] - zb[i]; if (d > .035 && zb[i + o] > -8) k += w * Math.min(1, d / .13); }
+    if (k) sb[i] *= 1 - Math.min(.94, k * .55);
+  }
+  const open = ease((time - 3) / 2);
+  if (open > 0) for (let i = 0; i < 16; i++) {
+    const a = i * 2.4 + yaw, r = .024 * Math.sqrt(i) * open, x = r * Math.cos(a), z = r * Math.sin(a), y = .1;
+    plot(x, y * CP - z * SP, z * CP + y * SP + .12, 2, S);
   }
 }
 
-function shadow() {
-  // лепесток, который ближе, бросает тень на тот, что за ним
-  for (let r = 3; r < rows - 3; r++) for (let c = 4; c < cols - 4; c++) {
-    const i = r * cols + c; if (sb[i] < 0 || sb[i] > 1) continue; let k = 0;
-    for (const [o, w] of [[1,1],[-1,1],[cols,1],[-cols,1],[3,.6],[-3,.6],[2*cols,.6],[-2*cols,.6]]) { const d = zb[i + o] - zb[i]; if (d > .03 && zb[i + o] > -8) k += w * Math.min(1, d / .12); }
-    if (k) sb[i] = Math.max(.02, sb[i] * (1 - Math.min(.88, k * .62)));
+// ---------- рисование ----------
+const put = (k, s, x, y) => g.drawImage(atlas, k * cw, (s > 1 ? LV : Math.round(clamp(s) * (LV - 1))) * ch, cw, ch, x, y, cw, ch);
+function drawFlower(t) {
+  const n = word.length, sweep = ((t - 5) % 4.2) / 1.7 * (cols + rows), tick = Math.floor(t * 7);
+  for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
+    let s = sb[i]; if (s < 0) continue;
+    if (s <= 1) {
+      if (t > 5) { const d = (c + r - sweep) / 6; if (d > -3 && d < 3) s += .42 * Math.exp(-d * d) * (.25 + s); }   // бегущий блик
+      if (s > .2 && hash(i * 1.7 + tick * 13.1) < .007) s = 1;                                                       // искры
+      s = Math.min(1, s);
+    }
+    put(s > 1 ? DOT : word[(c + r * 2) % n], s, c * cw, r * ch);
   }
 }
-const hash = i => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
-function draw(gone, dir) {
-  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  const n = chars.length - 1;
-  for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
-    const s = sb[i]; if (s < 0) continue;
-    const l = s > 1 ? LV : Math.round(s * (LV - 1)), k = s > 1 ? n : (c + r * 2) % n; let x = c * cw, y = r * ch;
-    if (gone > 0) { const h = hash(i), m = clamp(gone * 1.7 - h * .7); if (m >= 1) continue;
-      const e = m * m; x += (hash(i + 9) - .5) * W * .5 * e + (x - W / 2) * e * .5; y += dir * H * .35 * e * (.3 + h); g.globalAlpha = 1 - m; }
-    g.drawImage(atlas, k * cw, l * ch, cw, ch, x, y, cw, ch);
+const DUST = Array.from({ length: 46 }, (_, i) => ({ x: hash(i + 200), y: hash(i + 300), v: .012 + hash(i + 400) * .03, k: word[i % word.length], p: hash(i + 500) * 6.3 }));
+function drawDust(t) {
+  for (const d of DUST) {
+    const y = 1 - ((d.y + t * d.v) % 1), x = d.x + Math.sin(t * .5 + d.p) * .03;
+    g.globalAlpha = Math.max(0, Math.sin(y * Math.PI)) * (.25 + .3 * Math.sin(t * 1.7 + d.p)); if (g.globalAlpha > .02) put(d.k, .55, x * W, y * H);
   }
   g.globalAlpha = 1;
-  sg.globalCompositeOperation = 'copy'; sg.drawImage(cv, 0, 0, small.width, small.height);
-  g.globalCompositeOperation = 'lighter'; g.globalAlpha = .75; g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, W, H);
+}
+let shed = [];
+function drawShed(t, dt, emit) {      // буквы, которые понемногу сдувает с краёв
+  if (emit) for (let n = 0; n < 2; n++) for (let tr = 0; tr < 24; tr++) {
+    const i = Math.random() * sb.length | 0; if (sb[i] < .25 || sb[i] > 1 || (sb[i + 2] >= 0 && Math.random() < .93)) continue;
+    const c = i % cols, r = i / cols | 0; shed.push({ x: c * cw, y: r * ch, s: sb[i], k: word[(c + r * 2) % word.length], a: 0, p: Math.random() * 6 }); break; }
+  shed = shed.filter(q => q.a < 2.4);
+  for (const q of shed) { q.a += dt; q.x += (30 + 34 * q.a) * dpr * dt; q.y += (Math.sin(q.a * 3 + q.p) * 26 - 12) * dpr * dt; g.globalAlpha = 1 - q.a / 2.4; put(q.k, q.s, q.x, q.y); }
+  g.globalAlpha = 1;
 }
 
-// окно с кодом
+// ---------- ветер и сердце ----------
+let parts = [], beatAt = -1;
+function blow(px, py) {
+  const from = [], to = [], n = love.length, R = Math.min(W * .34, H * .34), X = W / 2, Y = H * .53;
+  for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
+    if (sb[i] >= 0) from.push([c * cw, r * ch, sb[i], sb[i] > 1 ? DOT : word[(c + r * 2) % word.length]]);
+    const x = (c * cw + cw / 2 - X) / R * 1.18, y = -(r * ch + ch / 2 - Y) / R * 1.18 + .12, f = (x*x + y*y - 1) ** 3 - x*x * y*y*y;
+    if (f <= 0) { const e = Math.min(1, -f * 2.2), hx = (x + .5) / .5, hy = (y - .55) / .42;
+      to.push([c * cw, r * ch, clamp(.26 + .34 * e + .1 * y - .12 * x + .6 * Math.exp(-(hx*hx + hy*hy))), love[(c + r * 3) % n]]); }
+  }
+  if (!from.length) from.push([X, Y, .5, word[0]]);
+  for (let i = to.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [to[i], to[j]] = [to[j], to[i]]; }
+  const total = Math.max(from.length, to.length), D = Math.hypot(W, H);
+  parts = Array.from({ length: total }, (_, i) => {
+    const a = from[i % from.length], b = to[i], h = Math.random();
+    const wait = px == null ? (1 - a[0] / W) * 1.15 + h * .35 : Math.hypot(a[0] - px, a[1] - py) / D * 1.9 + h * .2;
+    return { a, b, h, wait, ph: Math.random() * 6.3, up: Math.random() - .5, twin: i >= from.length };
+  });
+}
+const T_HEART = 3.9, T_FALL = 8.2, T_END = 10;
+function drawParts(t) {
+  const X = W / 2, Y = H * .53, since = t - T_HEART + .3, cyc = since > 0 ? since % 1.05 : 9;
+  const beat = since > 0 && t < T_FALL ? .085 * Math.exp(-(((cyc - .1) / .07) ** 2)) + .05 * Math.exp(-(((cyc - .34) / .08) ** 2)) : 0;
+  const fall = Math.max(0, t - T_FALL), sweep = (since % 2.1) / 1.2 * (W + H);
+  for (const p of parts) {
+    const q = Math.max(0, t - p.wait), [x0, y0, s0, k0] = p.a;
+    let x = x0 + (34 * q + 62 * q * q) * (.5 + p.h) * dpr, y = y0 + Math.sin(q * 3 + p.ph) * 20 * dpr * Math.min(1, q) + p.up * 90 * q * dpr - 14 * q * q * dpr, s = s0, k = k0, al = 1;
+    if (!p.b) al = 1 - clamp(q / 1.7);
+    else {
+      const m = ease((t - 1.75 - p.h * .75) / 1.35), arc = Math.sin(m * Math.PI);
+      const tx = X + (p.b[0] - X) * (1 + beat), ty = Y + (p.b[1] - Y) * (1 + beat);
+      if (p.twin) al = m;
+      x = mix(x, tx, m) + arc * Math.cos(p.ph) * W * .07; y = mix(y, ty, m) + arc * Math.sin(p.ph) * W * .07;
+      if (m > .5) k = p.b[3];
+      s = mix(Math.min(1, s0), p.b[2], m) + beat * 2.4 + arc * .15;
+      if (since > 0) { const d = (tx + ty - sweep) / (40 * dpr); if (d > -3 && d < 3) s += .35 * Math.exp(-d * d); }
+      if (fall) { const f = Math.max(0, fall - p.h * .5); x += (x - X) * f * .5 + Math.sin(f * 4 + p.ph) * 10 * f * dpr; y -= (30 * f + 95 * f * f) * (.4 + p.h) * dpr; al *= 1 - clamp(f / 1.15); }
+      if (m > .02) s = Math.min(1, s);
+    }
+    if (al <= .01 || x < -cw || x > W || y < -ch || y > H) continue;
+    g.globalAlpha = al; put(k, s, x, y);
+  }
+  g.globalAlpha = 1;
+  if (since > 0 && t < T_FALL) { const b = Math.floor(since / 1.05); if (b !== beatAt) { beatAt = b; buzz('light'); } }
+  return beat;
+}
+const buzz = k => { try { Telegram.WebApp.HapticFeedback.impactOccurred(k); } catch (e) {} };
+
+const RIP = [];
+function ripples(now) {
+  for (const r of RIP) { const a = (now - r.t) / 900; if (a > 1) continue;
+    g.strokeStyle = `rgba(255,150,196,${.55 * (1 - a)})`; g.lineWidth = 2 * dpr * (1 - a) + .5; g.beginPath(); g.arc(r.x, r.y, (1 - (1 - a) ** 3) * W * .42, 0, 7); g.stroke(); }
+}
+const clear = () => { g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); };
+function glow(k) {      // мягкое свечение в два слоя
+  g1.globalCompositeOperation = 'copy'; g1.drawImage(cv, 0, 0, s1.width, s1.height);
+  g2.globalCompositeOperation = 'copy'; g2.drawImage(s1, 0, 0, s2.width, s2.height);
+  g.globalCompositeOperation = 'lighter'; g.imageSmoothingQuality = 'high';
+  g.globalAlpha = Math.min(1, .9 * k); g.drawImage(s1, 0, 0, W, H); g.globalAlpha = Math.min(1, .5 * k); g.drawImage(s2, 0, 0, W, H);
+}
+
+// ---------- окно с кодом ----------
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const paintLine = s => esc(s).replace(/(#.*$|"[^"]*")|\b(from|import|def|for|in|return|while)\b|\b(\d+(?:\.\d+)?)\b/g,
+const paintLine = s => esc(s).replace(/(#.*$|"[^"]*")|\b(import|class|def|for|in|return|range)\b|\b(\d+(?:\.\d+)?)\b/g,
   (m, a, b, c) => a ? `<em>${a}</em>` : b ? `<b>${b}</b>` : `<u>${c}</u>`);
 let shown = 0;
 const total = CODE.reduce((a, s) => a + s.length + 3, 0);
@@ -183,31 +277,47 @@ function type(n) {
   let left = Math.min(n, total), i = 0;
   while (i < CODE.length && left > 0) {
     if (i >= shown) { const d = document.createElement('div'); d.dataset.n = i + 1; d.innerHTML = `<span>${paintLine(CODE[i]) || ' '}</span>`; pre.append(d); shown = i + 1; pre.scrollTop = 1e5; }
-    if (i === shown - 1 || i === shown - 2) pre.children[i].firstChild.style.width = Math.min(left, CODE[i].length || 1) + 'ch';
+    if (i >= shown - 2) pre.children[i].firstChild.style.width = Math.min(left, CODE[i].length || 1) + 'ch';
     left -= CODE[i].length + 3; i++;
   }
 }
 
-let start = 0, burst = 0, spin = 0, drag = null, moved = 0, last = 0;
-function restart(now) { start = now; burst = 0; shown = 0; pre.textContent = ''; msg.classList.remove('on'); }
+// ---------- время ----------
+let start = 0, burst = 0, spin = 0, vel = .42, drag = null, moved = 0, last = 0, slow = 0;
+const SHOW = 13;                       // сколько секунд живёт цветок до ветра
+function go(now, x, y) { blow(x, y); burst = now; beatAt = -1; }
+function restart(now) { start = now; shown = 0; pre.textContent = ''; }
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (!start) start = now;
-  if (burst && now - burst > 1500) restart(now);
-  const t = (now - start) / 1000;
-  if (!drag) spin += dt * .42;
-  build(t, spin);
-  if (burst) draw((now - burst) / 1500, 1); else draw(1 - clamp(t / 1.6), -1);
-  type(t * 62);
-  if (t > 5.5 && !burst) msg.classList.add('on');
+  const dt = Math.min(.05, (now - last) / 1000); 
+  if (last && now - last > 34) { if (++slow > 45 && coarse < 1.4) { coarse *= 1.18; slow = 0; if (!burst) size(); } } else slow = Math.max(0, slow - 1);
+  last = now; if (!start) start = now;
+  let t = (now - start) / 1000, b = burst ? (now - burst) / 1000 : 0;
+  if (!burst && t > SHOW && drag === null) { go(now); }
+  if (b > T_FALL + .7 && start < burst) { restart(now); t = 0; }
+  if (b > T_END) { burst = 0; parts = []; }
+  if (drag === null) { vel += (.42 - vel) * dt * 1.6; spin += vel * dt; }
+  const alive = !burst || start > burst;
+  clear(); drawDust(now / 1000);
+  let k = 1;
+  if (alive) { build(t, spin); drawFlower(t); }
+  if (burst) k += drawParts((now - burst) / 1000) * 9;
+  drawShed(t, dt, alive && t > 4.5);
+  ripples(now); glow(k);
+  type(alive ? t * 78 : 1e6);
+  msg.classList.toggle('on', !alive || t > 5);
   requestAnimationFrame(frame);
 }
-const rest = () => { build(9, .4 + spin); draw(0, 1); };
+const rest = () => { build(9, .5 + spin); clear(); drawFlower(4.9); glow(1); };
 cv.addEventListener('pointerdown', e => { drag = e.clientX; moved = 0; cv.setPointerCapture(e.pointerId); });
-cv.addEventListener('pointermove', e => { if (drag === null) return; const d = e.clientX - drag; drag = e.clientX || .01; moved += Math.abs(d); spin += d * .009; if (still) rest(); });
-cv.addEventListener('pointerup', () => { drag = null; if (moved < 6 && !still && !burst) { burst = performance.now(); msg.classList.remove('on'); } });
+cv.addEventListener('pointermove', e => { if (drag === null) return; const d = e.clientX - drag; drag = e.clientX; moved += Math.abs(d); spin += d * .009; vel = Math.max(-7, Math.min(7, d * .3)); if (still) rest(); });
+cv.addEventListener('pointerup', e => {
+  drag = null; if (moved > 5 || still) return;
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * dpr, y = (e.clientY - r.top) * dpr, now = performance.now();
+  RIP.push({ x, y, t: now }); if (RIP.length > 4) RIP.shift(); buzz('medium');
+  if (!burst && (now - start) / 1000 > 2.5) go(now, x, y);
+});
 cv.addEventListener('pointercancel', () => { drag = null; });
-const ro = new ResizeObserver(() => { size(); if (still) rest(); }); ro.observe(cv);
+const ro = new ResizeObserver(() => { size(); if (burst) { burst = 0; parts = []; start = last; } if (still) rest(); }); ro.observe(cv);
 size();
 document.fonts?.load('700 12px "JetBrains Mono"', 'для').then(() => { size(); if (still) rest(); }).catch(() => {});
 if (still) { type(1e6); msg.classList.add('on'); rest(); } else requestAnimationFrame(frame);
