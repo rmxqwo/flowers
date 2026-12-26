@@ -104,7 +104,7 @@ function size() {
   cw = Math.max(2, Math.round(fs * .62)); ch = Math.max(3, Math.round(fs * 1.02));
   cols = Math.ceil(W / cw); rows = Math.ceil(H / ch);
   const n = cols * rows; zb = new Float32Array(n); sb = new Float32Array(n); hb = new Uint8Array(n);
-  S = Math.min(W * .425, H * .385); OY = H * .635;
+  OY = H * .635; S = Math.min(W * .425, H * .385, Math.max(H * .22, (OY - (msg.offsetTop + msg.offsetHeight) * dpr) / 1.22));   // цветок не заходит на надпись
   atlas = canvas(cw * set.length, ch * LV * RAMPS.length);
   const a = atlas.getContext('2d'); a.font = `700 ${fs}px "JetBrains Mono",monospace`; a.textAlign = 'center'; a.textBaseline = 'middle';
   RAMPS.forEach((R, h) => { for (let l = 0; l < LV; l++) { a.fillStyle = color(R, l / (LV - 1));
