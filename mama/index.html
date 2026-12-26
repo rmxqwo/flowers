@@ -35,41 +35,39 @@ b{font-weight:400;color:#f29a6b}em{font-style:normal;color:#a5d98c}u{text-decora
 <body>
 <main>
 <h1 id="msg"></h1>
-<canvas id="c" role="img" aria-label="Лилия с двумя цветками, собранная из слов"></canvas>
+<canvas id="c" role="img" aria-label="Неоновые цветы, собранные из слов"></canvas>
 </main>
-<section aria-hidden="true"><header><i></i><i></i><i></i>lily.py</header><pre id="code"></pre></section>
+<section aria-hidden="true"><header><i></i><i></i><i></i>flowers.py</header><pre id="code"></pre></section>
 <script>
 {
 // ---- Тексты: меняются здесь ----
 const MESSAGE = 'для сестрёнки\nи лучшей мамы';           // надпись сверху
-const WORDS = ['мама*', 'сестрёнка*', 'для*вас*', '*', '*'];   // большой цветок, маленький, зелень, тычинки, бабочка
+const WORDS = ['мама*', 'сестрёнка*', 'для*вас*', '*'];   // большой цветок, маленький, цветы на фоне, тычинки
 // --------------------------------
 
 const CODE = `import math, random
 
-class Lily:
-    def __init__(self, word, petals, size):
+class Flower:
+    def __init__(self, word, petals, colors):
         self.word = word
         self.petals = [Petal() for _ in range(petals)]
-        self.size = size
+        self.colors = colors
 
-# два цветка на одном стебле
-mama = Lily("мама", petals=9, size=1.0)
-sister = Lily("сестрёнка", petals=6, size=0.7)
+mama = Flower("мама", petals=11,
+              colors=["gold", "coral", "pink"])
+sister = Flower("сестрёнка", petals=8,
+                colors=["pink", "violet", "sky"])
 
-def grow(stem, t):
-    stem.height = ease(t / 2)
-    for leaf in stem.leaves:
-        leaf.unfold(t - leaf.wait)
+def neon(petal, u, v, t):
+    # край светится, а цвет течёт к кончику
+    edge = abs(v) ** 5
+    color = petal.colors[u + 0.15 * math.sin(t)]
+    return color, edge + wave(t)
 
-stem = Stem(flowers=[mama, sister])
-while stem.is_growing:
-    grow(stem, time())
-
-mama.open()
-sister.open()
-butterfly.visit(mama)
-butterfly.visit(sister)
+for flower in [mama, sister]:
+    flower.gather(letters)
+    flower.open()
+    flower.pollen(gold=True)
 
 say("для сестрёнки и лучшей мамы")`.split('\n');
 
@@ -79,12 +77,12 @@ msg.textContent = MESSAGE;
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const set = [...new Set(WORDS.join('') + '•')], LV = 28, DOT = set.indexOf('•');
 const words = WORDS.map(w => [...w].map(c => set.indexOf(c)));
-let W, H, dpr, fs, cw, ch, cols, rows, zb, sb, hb, atlas, s1, s2, g1, g2, S, OY, coarse = 1;
+let W, H, dpr, fs, cw, ch, cols, rows, zb, sb, hb, wb, atlas, s1, s2, g1, g2, S, OY, coarse = 1;
 
 const RAMPS = [
   [[0,[42,6,6]],[.25,[132,26,18]],[.5,[240,92,48]],[.72,[255,160,96]],[.88,[255,218,172]],[1,[255,255,250]]],   // коралловый
   [[0,[20,8,44]],[.25,[66,30,126]],[.5,[146,88,226]],[.72,[190,146,255]],[.88,[226,204,255]],[1,[255,255,255]]], // сиреневый
-  [[0,[4,20,12]],[.3,[14,66,36]],[.6,[44,142,74]],[.85,[136,214,130]],[1,[226,255,206]]],                         // зелень
+  [[0,[46,4,34]],[.25,[140,14,92]],[.5,[246,54,150]],[.72,[255,134,196]],[.88,[255,204,232]],[1,[255,255,255]]],   // розовый
   [[0,[90,54,6]],[.4,[214,146,28]],[.7,[255,206,84]],[1,[255,250,214]]],                                        // золото
   [[0,[6,40,66]],[.35,[24,120,176]],[.65,[92,206,246]],[1,[236,253,255]]] ];                                        // бирюза
 const color = (ramp, s) => { for (let i = 1; i < ramp.length; i++) if (s <= ramp[i][0]) {
@@ -103,8 +101,9 @@ function size() {
   fs = Math.max(6, Math.min(r.width, r.height) / 66) * dpr * coarse;
   cw = Math.max(2, Math.round(fs * .62)); ch = Math.max(3, Math.round(fs * 1.02));
   cols = Math.ceil(W / cw); rows = Math.ceil(H / ch);
-  const n = cols * rows; zb = new Float32Array(n); sb = new Float32Array(n); hb = new Uint8Array(n);
-  OY = H * .635; S = Math.min(W * .425, H * .385, Math.max(H * .22, (OY - (msg.offsetTop + msg.offsetHeight) * dpr) / 1.22));   // цветок не заходит на надпись
+  const n = cols * rows; zb = new Float32Array(n); sb = new Float32Array(n); hb = new Uint8Array(n); wb = new Uint8Array(n);
+  const top = (msg.offsetTop + msg.offsetHeight) * dpr, room = H - top;      // цветы занимают всё место под надписью
+  S = Math.min(W * .405, room / 2.42); OY = top + room * .51;
   atlas = canvas(cw * set.length, ch * LV * RAMPS.length);
   const a = atlas.getContext('2d'); a.font = `700 ${fs}px "JetBrains Mono",monospace`; a.textAlign = 'center'; a.textBaseline = 'middle';
   RAMPS.forEach((R, h) => { for (let l = 0; l < LV; l++) { a.fillStyle = color(R, l / (LV - 1));
@@ -118,14 +117,14 @@ const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1
 const LIT = norm([-.48, .6, .64]);
 const M = 84, buf = new Float32Array(3 * M * M), o3 = [0, 0, 0];
 let CY = 1, SY = 0, CP = 1, SP = 0;
-function plot(x, y, z, s, h) {
+function plot(x, y, z, s, h, w) {
   const p = 1 / (1 - z * .15), c = Math.floor((W / 2 + x * S * p) / cw), r = Math.floor((OY - y * S * p) / ch);
   if (c < 0 || r < 0 || c >= cols || r >= rows) return;
-  const i = r * cols + c; if (z > zb[i]) { zb[i] = z; sb[i] = clamp(s); hb[i] = h; }
+  const i = r * cols + c; if (z > zb[i]) { zb[i] = z; sb[i] = clamp(s); hb[i] = h; wb[i] = w; }
 }
 function world(o) { const [x, y, z] = o3, a = x * CY + z * SY, b = z * CY - x * SY; buf[o] = a; buf[o+1] = y * CP - b * SP; buf[o+2] = b * CP + y * SP; }
 // любая поверхность: at(u, v) кладёт точку в o3, tone(u, v, свет) даёт яркость
-function sheet(len, wid, hue, at, tone) {
+function sheet(len, wid, hue, word, at, tone) {
   const nu = Math.max(3, Math.min(M - 1, Math.ceil(len * S / ch * 1.9) + 2)), nv = Math.max(3, Math.min(M - 1, Math.ceil(wid * S / cw * 1.9) + 2));
   for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) { at(a / (nu - 1), b / (nv - 1) * 2 - 1); world((a * M + b) * 3); }
   for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) {
@@ -133,15 +132,15 @@ function sheet(len, wid, hue, at, tone) {
     const ax = buf[q]-buf[p], ay = buf[q+1]-buf[p+1], az = buf[q+2]-buf[p+2], bx = buf[m]-buf[l], by = buf[m+1]-buf[l+1], bz = buf[m+2]-buf[l+2];
     let nx = ay*bz-az*by, ny = az*bx-ax*bz, nz = ax*by-ay*bx; const n = Math.hypot(nx, ny, nz) || 1, f = nz < 0 ? -1 / n : 1 / n;
     const d = Math.max(0, (nx*LIT[0] + ny*LIT[1] + nz*LIT[2]) * f);
-    plot(buf[o], buf[o+1], buf[o+2], tone(a / (nu - 1), b / (nv - 1) * 2 - 1, d), hue);
+    const u = a / (nu - 1), v = b / (nv - 1) * 2 - 1; plot(buf[o], buf[o+1], buf[o+2], tone(u, v, d), typeof hue === 'number' ? hue : hue(u, v, a * 57 + b), word);
   }
 }
 // лепесток или лист, растущий из точки base вдоль оси
-function blade(P, base, F, size, lean, curl, open, hue, spin, tone) {
+function blade(P, base, F, size, lean, curl, open, hue, word, spin, tone) {
   const [X, A, Z] = F, fi = P.turn + spin;
   const K = 80, R = new Float32Array(K + 1), Y = new Float32Array(K + 1), du = size / K;
   R[0] = P.root || 0; for (let i = 1; i <= K; i++) { const u = i / K, an = lean + curl * u * u; R[i] = R[i-1] + Math.sin(an) * du; Y[i] = Y[i-1] + Math.cos(an) * du; }
-  sheet(size, size * P.wide * 2, hue, (u, v) => {
+  sheet(size, size * P.wide * 2, hue, word, (u, v) => {
     const i = Math.round(u * K), an = lean + curl * u * u, sa = Math.sin(an), ca = Math.cos(an);
     const w = size * P.wide * (u < .42 ? .16 + .84 * Math.sin(u / .42 * Math.PI / 2) : 1 - ((u - .42) / .58) ** 2.1), s = v * w;
     const lift = Math.abs(s) * .34 * (1 - open * .45) + s * P.twist * open + Math.sin(v * 3 + u * 9 + P.wave) * .05 * Math.abs(v) * u * size * open * P.frill;
@@ -150,116 +149,139 @@ function blade(P, base, F, size, lean, curl, open, hue, spin, tone) {
   }, tone);
 }
 const frame3 = axis => { const A = norm(axis), X = norm(cross(A, [0, 0, -1])), Z = cross(X, A); return [X, A, Z]; };
-const bez = (a, b, c, t) => a.map((_, i) => (1-t)*(1-t)*a[i] + 2*t*(1-t)*b[i] + t*t*c[i]);
-function tube(a, b, c, r0, r1, till, hue) {
-  if (till <= .01) return;
-  sheet(1.5 * till, .12, hue, (u, v) => { const t = u * till, p = bez(a, b, c, t), r = mix(r0, r1, t), f = v * Math.PI * .5; o3[0] = p[0] + Math.sin(f) * r; o3[1] = p[1]; o3[2] = p[2] + Math.cos(f) * r; },
-    (u, v, d) => .16 + .62 * d - .14 * v);
-}
-
-const petals = (n, k) => Array.from({ length: n }, (_, i) => { const inner = i >= 6, big = i % 2 === 0, j = i + k * 40; return {
-  turn: (inner ? (i - 6) * 2.09 + .5 : i * Math.PI / 3) + jit(j, 1) * .17, len: (inner ? .74 : big ? 1 : .96) * (1 + jit(j, 2) * .09), wide: (inner ? .2 : big ? .27 : .2) + jit(j, 3) * .025,
-  lean: (inner ? .5 : .78) + jit(j, 4) * .13, curl: (inner ? .5 : 1.05) + jit(j, 5) * .3, twist: jit(j, 6) * .24, wave: hash(j + 50) * 6.3, wait: (inner ? .9 : big ? .35 : 0) + hash(j + 80) * .5,
-  tone: .86 + .26 * hash(j + 20), bend: jit(j, 7) * .28, frill: 1, root: .03, id: j }; });
-const BLOOMS = [ { hue: 0, size: .84, at: [-.19, .32, .06], axis: [-.2, .52, .83], ps: petals(9, 0), from: 2.5, turn: .16 },
-                 { hue: 1, size: .56, at: [.55, -.17, .22], axis: [.42, .42, .8], ps: petals(6, 1), from: 3.7, turn: -.2 } ];
-const LEAVES = [[.12,-.78,2.9,.95],[.1,-.95,.35,.9],[.02,-.5,3.7,.62],[.12,-1.05,1.5,.75],[.1,-.62,5.6,.55]].map(([x, y, turn, len], i) => ({
-  base: [x, y, 0], turn: turn + jit(i, 9) * .1, len, wide: .1 + jit(i, 10) * .015, lean: .5 + jit(i, 11) * .16, curl: .95 + jit(i, 12) * .3, twist: jit(i, 13) * .2, wave: hash(i + 9) * 6, bend: jit(i, 14) * .3, frill: .5, wait: .7 + i * .22 }));
-const UP = [[1,0,0],[0,1,0],[0,0,1]];
+const petals = (n, out, k) => Array.from({ length: n }, (_, i) => { const inner = i >= out, big = i % 2 === 0, j = i + k * 40; return {
+  turn: (inner ? (i - out) / (n - out) * 6.283 + .5 : i / out * 6.283) + jit(j, 1) * .17, len: (inner ? .68 : big ? 1 : .93) * (1 + jit(j, 2) * .1), wide: (inner ? .23 : big ? .29 : .23) + jit(j, 3) * .03,
+  lean: (inner ? .48 : .86) + jit(j, 4) * .13, curl: (inner ? .45 : .8) + jit(j, 5) * .3, twist: jit(j, 6) * .26, wave: hash(j + 50) * 6.3, wait: (inner ? .9 : big ? .35 : 0) + hash(j + 80) * .5,
+  tone: .86 + .26 * hash(j + 20), bend: jit(j, 7) * .34, frill: 1, root: .03, id: j }; });
+// hues: три цвета от середины к кончику лепестка
+const BLOOMS = [
+  { hues: [3, 0, 2], word: 0, size: .98, at: [-.18, .3, .0], axis: [-.16, .3, .94], ps: petals(11, 6, 0), from: 1.9, turn: .2 },
+  { hues: [2, 1, 4], word: 1, size: .7, at: [.36, -.58, .34], axis: [.22, .16, .95], ps: petals(8, 5, 1), from: 3, turn: -.26 },
+  { hues: [3, 2, 2], word: 2, size: .27, at: [-.86, -.86, -.3], axis: [-.3, .3, .9], ps: petals(5, 5, 2), from: 4.4, turn: .3, far: 1 },
+  { hues: [3, 0, 0], word: 2, size: .22, at: [.92, .2, -.35], axis: [.3, .4, .85], ps: petals(6, 6, 3), from: 4.9, turn: -.3, far: 1 },
+  { hues: [2, 1, 1], word: 2, size: .19, at: [-1, -.36, -.4], axis: [-.4, .1, .9], ps: petals(5, 5, 4), from: 5.4, turn: .4, far: 1 },
+  { hues: [4, 4, 1], word: 2, size: .2, at: [.84, .84, -.4], axis: [.3, .5, .8], ps: petals(5, 5, 5), from: 5.8, turn: .3, far: 1 },
+  { hues: [3, 2, 0], word: 2, size: .15, at: [-.38, -1.1, -.3], axis: [0, .3, .9], ps: petals(6, 6, 6), from: 6.2, turn: -.4, far: 1 } ];
+const heads = BLOOMS.map(B => [...B.at]), spot = BLOOMS.map(() => [0, 0]);
 
 function build(time, yaw) {
   zb.fill(-9); sb.fill(-1);
-  const pitch = .1 + Math.sin(time * .43) * .04; CP = Math.cos(pitch); SP = Math.sin(pitch); CY = Math.cos(yaw); SY = Math.sin(yaw);
-  const sway = Math.sin(time * .8) * .03 + Math.sin(time * 1.9) * .009, up = ease(time / 2.1);
-  const foot = [.16, -1.75, 0], knot = [.09, -.62, 0], heads = BLOOMS.map((B, i) => [B.at[0] + sway * (1 + i * .4), B.at[1] + Math.sin(time * 1.1 + i * 2) * .012, B.at[2]]);
-  tube(foot, [.2, -1.1, 0], knot, .036, .03, clamp(up * 2), 2);
-  tube(knot, [.0, -.25, -.06], heads[0], .03, .024, clamp(up * 2 - 1), 2);
-  tube(knot, [.22, -.42, .02], heads[1], .026, .02, clamp((time - 1.5) / 1.3), 2);
-  for (const L of LEAVES) { const k = ease((time - L.wait) / 2.2); if (k > .02)
-    blade(L, L.base, UP, L.len * (.15 + .85 * k), mix(.06, L.lean, k), mix(.05, L.curl, k) + Math.sin(time * 1.2 + L.wave) * .04, k, 2, 0,
-      (u, v, d) => (.07 + .62 * d + .3 * d ** 8) * (1 - .35 * Math.abs(v) ** 4) * (Math.abs(v) < .12 ? 1.35 : 1) * (.45 + .55 * Math.min(1, u * 2.5))); }
+  const pitch = .04 + Math.sin(time * .43) * .07; CP = Math.cos(pitch); SP = Math.sin(pitch); CY = Math.cos(yaw); SY = Math.sin(yaw);
   BLOOMS.forEach((B, n) => {
-    const born = ease((time - (n ? 2.3 : 1.7)) / 1.3); if (born < .03) return;
-    const nod = Math.sin(time * .9 + n * 2) * .05, F = frame3([B.axis[0] + sway * 2, B.axis[1] + nod, B.axis[2]]), spin = (time - B.from) * B.turn * .35 + n;
+    heads[n][0] = B.at[0] + Math.sin(time * .7 + n * 1.7) * .02; heads[n][1] = B.at[1] + Math.sin(time * .95 + n * 2.1) * .025;
+    for (let q = 0; q < 3; q++) o3[q] = heads[n][q]; world(0);
+    const pr = 1 / (1 - buf[2] * .15); spot[n][0] = W / 2 + buf[0] * S * pr; spot[n][1] = OY - buf[1] * S * pr;
+    const born = ease((time - B.from + 1) / 1.3); if (born < .03) return;
+    const beat = 1 + .018 * Math.sin(time * 2.1 + n), F = frame3([B.axis[0] + Math.sin(time * .8 + n) * .06, B.axis[1] + Math.sin(time * .9 + n * 2) * .06, B.axis[2]]), spin = (time - B.from) * B.turn * .4 + n;
     for (const P of B.ps) {
-      const open = ease((time - B.from - P.wait) / 2.6), br = Math.sin(time * 1.3 + P.wave) * .03 * open;
-      blade(P, heads[n], F, B.size * P.len * (.1 + .5 * born + .4 * open), mix(.1, P.lean, open) + br, mix(-.16, P.curl, open), open, B.hue, spin, (u, v, d) => {
-        const e = Math.abs(v), deep = .22 + .78 * Math.min(1, u * 2);
-        let s = (.06 + .74 * d * deep + .55 * d ** 8 * deep) * (1 - .6 * e ** 6) * P.tone;
-        s += .16 * Math.exp(-((v / .1) ** 2)) * (1 - u) * open;                                                        // жилка
-        if (u > .14 && u < .56 && e < .72 && hash(Math.floor(u * 26) * 3.1 + Math.floor(v * 9) * 17.7 + P.id) < .2) s *= .3; // крапинки
-        return s; });
+      const open = ease((time - B.from - P.wait) / 2.5), br = Math.sin(time * 1.3 + P.wave) * .04 * open;
+      const flow = .13 * Math.sin(time * .9 + P.wave * .4);
+      blade(P, heads[n], F, B.size * P.len * (.1 + .5 * born + .4 * open) * beat, mix(.1, P.lean, open) + br, mix(-.16, P.curl, open), open,
+        (u, v, i) => { const c = u + flow + .1 * Math.abs(v) + (hash(i + P.id) - .5) * .24; return B.hues[c < .3 ? 0 : c < .74 ? 1 : 2]; }, B.word, spin, (u, v, d) => {
+        const e = Math.abs(v);
+        let s = (.05 + .42 * d + .4 * d ** 7) * (.3 + .7 * Math.min(1, u * 1.7)) * P.tone;                    // тёмная середина
+        s += (.62 * e ** 7 + .5 * u ** 14) * (.35 + .65 * u) * (.55 + .6 * d);                                 // неоновый край
+        const line = Math.abs(((e * 3.1 - u * .55 + 9) % 1) - .5) * 2; if (line > .84 && u > .12) s += .17 * (1 - u * .5);   // прожилки
+        s += .3 * Math.exp(-((v / .07) ** 2)) * (1 - u * .8);
+        return B.far ? s * .62 : s; });
     }
-    const o = ease((time - B.from - 1.3) / 1.8); if (o > .02) for (let i = 0; i < 7; i++) {                               // тычинки
-      const mid = i === 6, a = i * 1.047 + .5 + spin + jit(i, 20) * .2, L = B.size * (mid ? .66 : .54 + jit(i, 21) * .05) * o, K = Math.ceil(L * S / cw * 1.6);
-      for (let k = 0; k <= K; k++) { const u = k / K, r = (mid ? .05 : .3) * u ** 1.6 * L, y = L * u * (1 - .1 * u), x = r * Math.cos(a), z = r * Math.sin(a), tip = u > (mid ? .94 : .87);
-        for (let w = tip ? -2 : 0; w <= (tip ? 2 : 0); w++) { const x1 = x + w * .011 * B.size;
-          for (let q = 0; q < 3; q++) o3[q] = heads[n][q] + F[0][q] * x1 + F[1][q] * y + F[2][q] * z; world(0); plot(buf[0], buf[1], buf[2] + .03, tip ? .85 : .34 + .2 * u, tip ? 3 : 2); } } }
+    if (B.far) { const o = ease((time - B.from - 1) / 1.5); if (o > .1) for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) plotAt(n, F, i * .012, .05, j * .02, .7 * o, 3); return; }
+    const o = ease((time - B.from - 1.2) / 1.7); if (o > .02) for (let i = 0; i < 9; i++) {                      // тычинки
+      const a = i * .698 + .5 + spin + jit(i, 20) * .25 + Math.sin(time * 1.6 + i) * .05, L = B.size * (.46 + jit(i, 21) * .09) * o, K = Math.ceil(L * S / cw * 1.6);
+      for (let k = 0; k <= K; k++) { const u = k / K, q = .42 * u ** 1.5 * L, y = L * u * (1 - .12 * u), tip = u > .85;
+        for (let w = tip ? -2 : 0; w <= (tip ? 2 : 0); w++) plotAt(n, F, q * Math.cos(a) + w * .011 * B.size, y, q * Math.sin(a), tip ? .82 + .18 * Math.sin(time * 4 + i * 2) : .3 + .35 * u, 3); } }
   });
+  if (time > 6.5) drift(time - 6.5);
   // то, что ближе, бросает тень на то, что за ним
   const near = [[1,1],[-1,1],[cols,1],[-cols,1],[3,.7],[-3,.7],[2*cols,.7],[-2*cols,.7]];
   for (let r = 3; r < rows - 3; r++) for (let c = 4; c < cols - 4; c++) {
     const i = r * cols + c; if (sb[i] < 0) continue; let k = 0;
-    for (const [o, w] of near) { const d = zb[i + o] - zb[i]; if (d > .04 && zb[i + o] > -8) k += w * Math.min(1, d / .15); }
-    if (k) sb[i] *= 1 - Math.min(.9, k * .5);
+    for (const [o, w] of near) { const d = zb[i + o] - zb[i]; if (d > .035 && zb[i + o] > -8) k += w * Math.min(1, d / .13); }
+    if (k) sb[i] *= 1 - Math.min(.95, k * .58);
   }
-  if (time > 7) fly(time - 7);
 }
-// бабочка: облетает оба цветка
-function fly(t) {
-  const come = ease(t / 2.8), a = t * .62 - .9, x = mix(1.6, .12 + Math.cos(a) * .92, come), y = mix(1.1, .42 + Math.sin(a) * .42 + Math.sin(t * 4.4) * .03, come), z = .8;
-  const flap = Math.abs(Math.sin(t * 6.5)), open = .38 + .62 * flap, dir = -Math.cos(a) * .45, cd = Math.cos(dir), sd = Math.sin(dir);
-  for (const side of [-1, 1]) for (const [ox, oy, rx, ry, lean] of [[.125, .085, .105, .085, .5], [.09, -.075, .07, .065, -.5]])
-    for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) { const p = i / 9, q = j / 9, e = p*p + q*q; if (e > 1) continue;
-      const wx = side * (ox + p * rx) * open, wy = oy + q * ry + p * lean * .09; plot(x + wx * cd - wy * sd, y + wx * sd + wy * cd, z, e > .6 ? .28 : .6 + .4 * flap * (1 - e), 4); }
-  for (let j = -8; j <= 8; j++) plot(x - j * .011 * sd, y + j * .011 * cd, z + .02, 1, 4);
+function plotAt(n, F, x, y, z, s, h) { for (let q = 0; q < 3; q++) o3[q] = heads[n][q] + F[0][q] * x + F[1][q] * y + F[2][q] * z; world(0); plot(buf[0], buf[1], buf[2] + .03, s, h, 3); }
+// лепестки, которые медленно падают и кувыркаются
+const FALL = Array.from({ length: 9 }, (_, i) => ({ x: jit(i, 31) * 1.05, z: -.75 + jit(i, 32) * .15, v: .16 + hash(i + 61) * .1, p: i / 9 + hash(i + 71) * .06, size: .085 + hash(i + 81) * .035, w: i % 2, h: [2, 1, 0, 4][i % 4], r: hash(i + 91) * 6.3 }));
+function drift(t) {
+  for (const f of FALL) {
+    const life = (t * f.v + f.p) % 1; if (t * f.v + f.p < 1) continue;
+    const a = t * 1.3 + f.r, b = t * .9 + f.r * 2, X = [Math.cos(a), Math.sin(a) * .6, Math.sin(a) * .8], Y = norm(cross(X, [Math.sin(b), .3, Math.cos(b)])), Z = cross(X, Y);
+    const x0 = f.x + Math.sin(t * .8 + f.r) * .16, y0 = 1.2 - life * 2.7;
+    sheet(f.size * 2, f.size * 1.3, f.h, f.w, (u, v) => { const p = (u * 2 - 1) * f.size, w = Math.sin(Math.PI * Math.min(1, u * .93 + .04)) ** .9 * f.size * .5 * v, k = (p * p + w * w) / f.size * .7;
+      o3[0] = x0 + X[0]*p + Y[0]*w + Z[0]*k; o3[1] = y0 + X[1]*p + Y[1]*w + Z[1]*k; o3[2] = f.z + X[2]*p + Y[2]*w + Z[2]*k; }, (u, v, d) => .14 + .42 * d + .25 * Math.abs(v) ** 6);
+  }
 }
 
 // ---------- рисование ----------
 const put = (k, h, s, x, y) => g.drawImage(atlas, k * cw, (h * LV + Math.round(clamp(s) * (LV - 1))) * ch, cw, ch, x, y, cw, ch);
-const letter = (h, c, r) => { const w = words[h]; return w[(c + r * 2) % w.length]; };
+const letter = (n, c, r) => { const w = words[n]; return w[(c + r * 2) % w.length]; };
 function drawFlower(t) {
-  const sweep = ((t - 6) % 4.4) / 1.8 * (cols + rows), tick = Math.floor(t * 7);
+  const tick = Math.floor(t * 7), D = 190 * dpr, NEXT = [2, 4, 0, 0, 1];
   for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
-    let s = sb[i]; if (s < 0) continue;
-    if (t > 6) { const d = (c + r - sweep) / 6; if (d > -3 && d < 3) s += .4 * Math.exp(-d * d) * (.25 + s); }
-    if (s > .2 && hash(i * 1.7 + tick * 13.1) < .006) s = 1;
-    put(letter(hb[i], c, r), hb[i], s, c * cw, r * ch);
+    let s = sb[i], h = hb[i]; if (s < 0) continue; const x = c * cw, y = r * ch;
+    if (t > 5) {                                                             // волны света расходятся из середины цветов
+      const n = wb[i] === 1 ? 1 : 0, d = Math.hypot(x - spot[n][0], y - spot[n][1]) / D, w = ((t - 5 - n * 1.1) % 3.1) * .62 - d;
+      if (t - 5 - n * 1.1 > 0 && w > -.25 && w < .25) { const k = Math.exp(-((w / .085) ** 2)); s += .5 * k * (.3 + s); if (k > .45 && hash(i) < .5) h = NEXT[h]; }
+    }
+    if (s > .16 && hash(i * 1.7 + tick * 13.1) < .009) s = 1;
+    put(letter(wb[i], c, r), h, s, x, y);
   }
 }
-const DUST = Array.from({ length: 46 }, (_, i) => ({ x: hash(i + 200), y: hash(i + 300), v: .012 + hash(i + 400) * .03, h: i % 3 === 2 ? 3 : i % 3, p: hash(i + 500) * 6.3 }));
+// буквы слетаются по спирали и собирают бутон, а потом цветок «выстреливает» пыльцой
+function sparks(t) {
+  for (let n = 0; n < 2; n++) {
+    const B = BLOOMS[n], [X, Y] = spot[n], R = Math.max(W, H);
+    if (t < B.from + .6) for (let i = 0; i < 230; i++) {
+      const h = hash(i + n * 500), q = clamp((t - (B.from - 1.9) - h * .8) / 1.45); if (q <= 0 || q >= 1) continue;
+      const d = (1 - q) ** 1.6 * R * (.35 + .4 * hash(i * 3.3 + n)), a = i * 2.4 + (1 - q) * 3.4 * (n ? -1 : 1);
+      g.globalAlpha = Math.min(1, q * 2.2) * .9; put(letter(n, i, 0), B.hues[i % 3], .4 + .5 * q, X + Math.cos(a) * d, Y + Math.sin(a) * d * .85);
+    }
+    const f = (t - B.from - 1.5) / 1.7; if (f > 0 && f < 1) for (let i = 0; i < 110; i++) {
+      const h = hash(i + 900 + n * 77), d = (1 - (1 - f) ** 3) * B.size * S * (.75 + .75 * h), a = i * 2.4 + f * .8;
+      g.globalAlpha = (1 - f) ** 1.4; put(i % 3 ? DOT : letter(n, i, 0), i % 3 ? 3 : B.hues[2], .9, X + Math.cos(a) * d, Y + Math.sin(a) * d - f * 14 * dpr);
+    }
+    if (t > B.from + 2.6) for (let i = 0; i < 34; i++) {                                   // пыльца закручивается вверх
+      const p = (t * (.16 + .1 * hash(i + 40)) + hash(i + n * 60)) % 1, a = i * 2.4 + p * 4.5 + t * .3, d = B.size * S * (.08 + .75 * p);
+      g.globalAlpha = Math.sin(p * Math.PI) * (.55 + .45 * Math.sin(t * 5 + i)) * clamp(t - B.from - 2.6); put(DOT, 3, .85, X + Math.cos(a) * d, Y + Math.sin(a) * d * .6 - p * B.size * S * .55);
+    }
+  }
+  g.globalAlpha = 1;
+}
+const DUST = Array.from({ length: 46 }, (_, i) => ({ x: hash(i + 200), y: hash(i + 300), v: .012 + hash(i + 400) * .03, h: i % 5, w: i % 3, p: hash(i + 500) * 6.3 }));
 function drawDust(t) {
   DUST.forEach((d, i) => { const y = 1 - ((d.y + t * d.v) % 1), x = d.x + Math.sin(t * .5 + d.p) * .03;
-    g.globalAlpha = Math.max(0, Math.sin(y * Math.PI) * (.25 + .3 * Math.sin(t * 1.7 + d.p))); if (g.globalAlpha > .02) put(letter(d.h, i, 0), d.h, .6, x * W, y * H); });
+    g.globalAlpha = Math.max(0, Math.sin(y * Math.PI) * (.25 + .3 * Math.sin(t * 1.7 + d.p))); if (g.globalAlpha > .02) put(letter(d.w, i, 0), d.h, .6, x * W, y * H); });
   g.globalAlpha = 1;
 }
 let shed = [];
 function drawShed(dt, emit) {
   if (emit) for (let n = 0; n < 2; n++) for (let tr = 0; tr < 24; tr++) {
-    const i = Math.random() * sb.length | 0; if (sb[i] < .25 || hb[i] > 1 || (sb[i + 2] >= 0 && Math.random() < .93)) continue;
-    const c = i % cols, r = i / cols | 0; shed.push({ x: c * cw, y: r * ch, s: sb[i], h: hb[i], k: letter(hb[i], c, r), a: 0, p: Math.random() * 6 }); break; }
+    const i = Math.random() * sb.length | 0; if (sb[i] < .25 || wb[i] > 1 || (sb[i + 2] >= 0 && Math.random() < .93)) continue;
+    const c = i % cols, r = i / cols | 0; shed.push({ x: c * cw, y: r * ch, s: sb[i], h: hb[i], k: letter(wb[i], c, r), a: 0, p: Math.random() * 6 }); break; }
   shed = shed.filter(q => q.a < 2.4);
   for (const q of shed) { q.a += dt; q.x += (30 + 34 * q.a) * dpr * dt; q.y += (Math.sin(q.a * 3 + q.p) * 26 - 12) * dpr * dt; g.globalAlpha = Math.max(0, 1 - q.a / 2.4); put(q.k, q.h, q.s, q.x, q.y); }
   g.globalAlpha = 1;
 }
 
-// ---------- ветер ----------
+// ---------- вихрь ----------
 let parts = [];
 function blow(px, py) {
   const D = Math.hypot(W, H); parts = [];
   for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) if (sb[i] >= 0) {
-    const x = c * cw, y = r * ch, h = Math.random();
-    parts.push({ x, y, s: sb[i], c: hb[i], k: letter(hb[i], c, r), h, ph: Math.random() * 6.3, up: Math.random() - .5,
-      wait: px == null ? (1 - x / W) * 1.3 + h * .4 : Math.hypot(x - px, y - py) / D * 2 + h * .25 });
+    const x = c * cw, y = r * ch, h = Math.random(), n = wb[i] === 1 ? 1 : 0, dx = x - spot[n][0], dy = y - spot[n][1], d = Math.hypot(dx, dy);
+    parts.push({ x, y, n, a: Math.atan2(dy, dx), d, X: spot[n][0], Y: spot[n][1], s: sb[i], c: hb[i], k: letter(wb[i], c, r), h, ph: Math.random() * 6.3,
+      wait: px == null ? Math.max(0, 1 - d / (S * 1.05)) * 1.15 + h * .4 + n * .25 : Math.hypot(x - px, y - py) / D * 2 + h * .25 });
   }
 }
-const T_NEW = 3, T_END = 4;
+const T_NEW = 2.9, T_END = 4.4;
 function drawParts(t) {
-  for (const p of parts) {
-    const q = Math.max(0, t - p.wait), al = 1 - clamp(q / 2);
-    const x = p.x + (34 * q + 62 * q * q) * (.5 + p.h) * dpr, y = p.y + Math.sin(q * 3 + p.ph) * 20 * dpr * Math.min(1, q) + p.up * 90 * q * dpr - 14 * q * q * dpr;
-    if (al <= .01 || x > W || y < -ch || y > H) continue;
-    g.globalAlpha = al; put(p.k, p.c, p.s, x, y);
+  for (const p of parts) {                                 // лепестки закручивает вокруг середины и уносит вверх
+    const q = Math.max(0, t - p.wait), al = 1 - clamp(q / 2.3); if (al <= .01) continue;
+    const a = p.a + (p.n ? -1 : 1) * q * q * (.75 + p.h * .5), d = p.d * (1 + .28 * q * q) + q * q * (12 + 46 * p.h) * dpr;
+    const x = p.X + Math.cos(a) * d + q * q * 12 * dpr, y = p.Y + Math.sin(a) * d - q * q * 26 * dpr + Math.sin(q * 4 + p.ph) * 6 * q * dpr;
+    if (x < -cw || x > W || y < -ch || y > H) continue;
+    g.globalAlpha = al; put(p.k, p.c, p.s + .25 * Math.min(1, q) * al, x, y);
   }
   g.globalAlpha = 1;
 }
@@ -274,7 +296,7 @@ function glow() {
   g1.globalCompositeOperation = 'copy'; g1.drawImage(cv, 0, 0, s1.width, s1.height);
   g2.globalCompositeOperation = 'copy'; g2.drawImage(s1, 0, 0, s2.width, s2.height);
   g.globalCompositeOperation = 'lighter'; g.imageSmoothingQuality = 'high';
-  g.globalAlpha = .9; g.drawImage(s1, 0, 0, W, H); g.globalAlpha = .5; g.drawImage(s2, 0, 0, W, H);
+  g.globalAlpha = 1; g.drawImage(s1, 0, 0, W, H); g.globalAlpha = .6; g.drawImage(s2, 0, 0, W, H);
 }
 
 // ---------- окно с кодом ----------
@@ -308,12 +330,12 @@ function frame(now) {
   if (drag === null) { vel += (-turn * 2.2 - vel * 1.7) * dt; turn += vel * dt; }      // отпустили, и стебель пружинит обратно
   const alive = !burst || start > burst;
   clear(); drawDust(now / 1000);
-  if (alive) { build(t, turn + Math.sin(t * .5) * .34); drawFlower(t); }
+  if (alive) { build(t, turn + Math.sin(t * .5) * .3); drawFlower(t); sparks(t); }
   if (burst) drawParts((now - burst) / 1000);
   drawShed(dt, alive && t > 6);
   ripples(now); glow();
   type(alive ? t * 78 : 1e6);
-  msg.classList.toggle('on', !alive || t > 5.8);
+  msg.classList.toggle('on', !alive || t > 5.2);
   requestAnimationFrame(frame);
 }
 const rest = () => { build(6.9, turn); clear(); drawFlower(5.9); glow(); };
